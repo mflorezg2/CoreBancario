@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg[binary]
+alembic
+pydantic-settings
+python-decouple
+python-dotenv
+pytest
+httpx
+web3>=7.0.0
+twilio>=9.0.0
+python-multipart>=0.0.20
