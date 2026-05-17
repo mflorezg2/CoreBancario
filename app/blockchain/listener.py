@@ -6,8 +6,9 @@ Ejecutar como proceso separado:
 
 Escucha eventos `Transfer` del contrato en Sepolia (que incluyen mint y burn
 como casos especiales con `from`/`to` = 0x0), los persiste en `blockchain_events`
-y reconcilia el saldo on-chain cacheado en la columna `accounts.onchain_balance`
-cuando alguna de las direcciones pertenece a un cliente registrado en el Core.
+y reconcilia los saldos de las cuentas (`onchain_balance` y el saldo fiat
+`balance`, mantenidos en equivalencia 1:1) cuando alguna de las direcciones
+pertenece a un cliente registrado en el Core.
 """
 from __future__ import annotations
 
@@ -71,7 +72,12 @@ def _save_cursor(db: Session, last_block: int) -> None:
 
 
 def _apply_balance_delta(db: Session, wallet: str | None, delta: Decimal) -> None:
-    """Actualiza onchain_balance de todas las cuentas del cliente dueño del wallet."""
+    """Reconcilia los saldos de las cuentas del cliente dueño del wallet.
+
+    Actualiza `onchain_balance` con el delta del evento y sincroniza el saldo
+    fiat del Core (`balance`) para que ambos reflejen la equivalencia 1:1 entre
+    el peso del core y el token on-chain.
+    """
     if not wallet:
         return
     customer = get_customer_by_wallet(db, wallet)
@@ -79,6 +85,8 @@ def _apply_balance_delta(db: Session, wallet: str | None, delta: Decimal) -> Non
         return
     for account in db.query(Account).filter(Account.customer_id == customer.customer_id).all():
         account.onchain_balance = (account.onchain_balance or Decimal("0")) + delta
+        # El saldo fiat del Core es espejo del saldo on-chain (equivalencia 1:1).
+        account.balance = account.onchain_balance
 
 
 def _classify_transfer(from_addr: str, to_addr: str) -> BlockchainEventType:
